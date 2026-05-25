@@ -1,0 +1,96 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: miniflux
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: miniflux-secrets
+  namespace: miniflux
+type: Opaque
+stringData:
+  DATABASE_URL: "postgres://miniflux_admin:YOUR_CHOSEN_DB_PASSWORD@miniflux-db-rw:5432/miniflux?sslmode=disable"
+  ADMIN_PASSWORD: "YOUR_CHOSEN_ADMIN_PASSWORD"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: miniflux-db-bootstrap-secret
+  namespace: miniflux
+type: Opaque
+stringData:
+  username: miniflux_admin
+  password: YOUR_CHOSEN_DB_PASSWORD
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: miniflux-db
+  namespace: miniflux
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.2
+  storage:
+    size: 2Gi
+    storageClass: local-path
+  bootstrap:
+    initdb:
+      database: miniflux
+      owner: miniflux_admin
+      secret:
+        name: miniflux-db-bootstrap-secret
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: miniflux
+  namespace: miniflux
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: miniflux
+  template:
+    metadata:
+      labels:
+        app: miniflux
+    spec:
+      containers:
+        - name: miniflux
+          image: miniflux/miniflux:latest
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: miniflux-secrets
+                  key: DATABASE_URL
+            - name: RUN_MIGRATIONS
+              value: "1"
+            - name: CREATE_ADMIN
+              value: "1"
+            - name: ADMIN_USERNAME
+              value: "admin"
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: miniflux-secrets
+                  key: ADMIN_PASSWORD
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: miniflux-service
+  namespace: miniflux
+spec:
+  type: NodePort
+  selector:
+    app: miniflux
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
+      nodePort: 30130

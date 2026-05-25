@@ -1,0 +1,177 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homepage
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: homepage-services-config
+  namespace: homepage
+data:
+  services.yaml: |-
+    - Infrastructure:
+        - Grafana:
+            icon: grafana.svg
+            href: http://192.168.8.218:30150
+            description: Analytics & Metrics
+        - Pgadmin:
+            icon: pgadmin.svg
+            href: http://192.168.8.218:30160
+            description: Postgres Management Dashboard
+        - Pi-hole:
+            icon: pi-hole.svg
+            href: http://192.168.8.218:30000
+            description: Network Ad Blocker
+        - Sidero Omni:
+            icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/talos.png
+            href: http://192.168.8.218:30000
+            description: Talos Linux Bare Metal Manager
+        - Synology:
+            icon: synology.svg
+            href: http://192.168.8.218:30000
+            description: Network Attached Storage
+        - Unifi:
+            icon: unifi.svg
+            href: http://192.168.8.218:30000
+            description: Network Controller
+        - Uptime Kuma:
+            icon: uptime-kuma.svg
+            href: http://192.168.8.218:30110
+            description: Status & Monitoring Page
+    - Apps:
+        - Forgejo:
+            icon: forgejo.svg
+            href: http://192.168.8.218:30100
+            description: Private Git Engine
+        - Linkding:
+            icon: linkding.svg
+            href: http://192.168.8.218:30090
+            description: Self-Hosted Bookmarks
+        - N8n:
+            icon: n8n.svg
+            href: http://192.168.8.218:30140
+            description: Workflow Automation Brain
+        - Paperless:
+            icon: paperless-ngx.svg
+            href: http://192.168.8.218:30170
+            description: Document Archiving Engine
+        - Reading List:
+            icon: bookstack.svg
+            href: http://192.168.8.218:30000
+            description: Custom Book Tracker
+        - qBittorrent:
+            icon: qbittorrent.svg
+            href: http://192.168.8.218:30180
+            description: Torrent Client
+        - Wallabag:
+            icon: wallabag.svg
+            href: http://192.168.8.218:30190
+            description: Read-Later Vault
+    - Create:
+        - LinkedIn:
+            icon: linkedin.svg
+            href: https://www.linkedin.com
+            description: Professional Network
+        - Metricool:
+            icon: https://www.google.com/s2/favicons\?sz\=128\&domain\=metricool.com
+            href: https://metricool.com
+            description: Social Media Analytics
+        - Skool:
+            icon: https://www.google.com/s2/favicons\?sz\=128\&domain\=skool.com
+            href: https://www.skool.com
+            description: Community Platform
+        - Substack:
+            icon: https://www.google.com/s2/favicons\?sz\=128\&domain\=substack.com
+            href: https://substack.com
+            description: Newsletter Publishing
+        - X:
+            icon: x.svg
+            href: https://x.com
+            description: Social Feed
+        - YouTube Studio:
+            icon: youtube-studio.svg
+            href: https://studio.youtube.com
+            description: Video Creator Studio
+    - Consume:
+        - Hacker News:
+            icon: ycombinator.svg
+            href: https://news.ycombinator.com
+            description: Tech News Aggregator
+        - Miniflux:
+            icon: miniflux.svg
+            href: http://192.168.8.218:30130
+            description: Minimalist RSS Stream
+        - YouTube:
+            icon: youtube.svg
+            href: https://www.youtube.com
+            description: Media Platform
+        - Audiobookshelf:
+            icon: audiobookshelf.svg
+            href: http://192.168.8.218:30200
+            description: Audiobooks & Podcasts
+        - Calibre:
+            icon: calibre.svg
+            href: http://192.168.8.218:30210
+            description: E-Book Library Manager
+    - Tools:
+        - Claude:
+            icon: https://www.google.com/s2/favicons\?sz\=128\&domain\=claude.ai
+            href: https://claude.ai
+            description: AI Assistant
+        - Content Garden:
+            icon: docusaurus.svg
+            href: http://192.168.8.218:30220
+            description: Personal Documentation Blog
+        - Yr:
+            icon: https://www.google.com/s2/favicons\?sz\=128\&domain\=yr.no
+            href: https://www.yr.no
+            description: Weather Forecasting Service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homepage
+  template:
+    metadata:
+      labels:
+        app: homepage
+    spec:
+      containers:
+        - name: homepage
+          image: ghcr.io/gethomepage/homepage:latest
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: HOMEPAGE_ALLOWED_HOSTS
+              value: "*"
+          volumeMounts:
+            - name: services-volume
+              mountPath: /app/config/services.yaml
+              subPath: services.yaml
+      volumes:
+        - name: services-volume
+          configMap:
+            name: homepage-services-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homepage-service
+  namespace: homepage
+spec:
+  type: NodePort
+  selector:
+    app: homepage
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+      nodePort: 30080
